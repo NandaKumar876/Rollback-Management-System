@@ -20,6 +20,7 @@ import { incidents } from "./incidents";
 import { keys } from "./keys";
 import { activity } from "./activity";
 import { evaluations } from "./evaluate";
+import { playground } from "./playground";
 
 export const app=express();
 app.disable("x-powered-by");
@@ -43,6 +44,7 @@ v1.use("/auth",auth);
 v1.use(workspaces,projects);
 v1.use("/flags",flags);
 v1.use("/evaluate",evaluations);
+v1.use("/playground",playground);
 v1.use("/rollouts",rollouts);
 v1.use("/metrics",metrics);
 v1.use("/policies",policies);
