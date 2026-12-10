@@ -1,0 +1,31 @@
+"use client";
+import {useState} from "react";
+import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {api,type Flag,type Config,type Rule} from "../lib/api";
+import {useAction,useData,useScope} from "../lib/scope";
+import {Panel,Button,Field,Empty,Badge,Notice} from "./ui";
+export function FlagView({parts}:{parts:string[]}){
+ const {env}=useScope(),router=useRouter(),a=useAction(),[q,setQ]=useState(""),[left,setLeft]=useState(0),[right,setRight]=useState(0);
+ const [fid,tab]=parts,detail=!!fid&&fid!=="new";
+ const list=useData<Flag[]>("flags?environmentId="+env?.id+"&q="+encodeURIComponent(q),!!env&&!fid);
+ const flag=useData<Flag>("flags/"+fid,detail),history=useData<Config[]>("flags/"+fid+"/history",detail&&tab==="history");
+ if(!env)return <Empty>Create an environment first.</Empty>;
+ if(!fid)return <div className="stack"><div className="row"><input aria-label="Search flags" className="control" placeholder="Search feature names or keys" value={q} onChange={e=>setQ(e.target.value)}/><Button asChild variant="primary"><Link href="/console/flags/new">Create flag</Link></Button></div><Panel title="Environment feature flags">{list.data?.length?<table><thead><tr><th>Feature</th><th>State</th><th>Exposure</th><th>Owner</th></tr></thead><tbody>{list.data.map(f=><tr key={f.id}><td><Link href={"/console/flags/"+f.id}>{f.name}</Link><br/><small>{f.key}</small></td><td><Badge>{f.configurations[0].enabled?"ENABLED":"DISABLED"}</Badge></td><td>{f.configurations[0].exposure}%</td><td>{f.owner}</td></tr>)}</tbody></table>:<Empty>{list.error?.message??"No matching flags."}</Empty>}</Panel></div>;
+ if(fid==="new")return <Panel title="New feature flag"><form className="form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void a.run(async()=>{const flag=await api<Flag>("flags",{environmentId:env.id,key:f.get("key"),name:f.get("name"),description:f.get("description"),tags:String(f.get("tags")).split(",").map(t=>t.trim()).filter(Boolean)});router.push("/console/flags/"+flag.id);});}}>
+ <Field label="Feature name"><input required name="name"/></Field><Field label="Unique key"><input required pattern="[a-z][a-z0-9\-]*" name="key" placeholder="new-checkout"/></Field><Field label="Description"><textarea name="description"/></Field><Field label="Tags (comma separated)"><input name="tags"/></Field><Button variant="primary" disabled={a.busy}>Create feature flag</Button><Notice message={a.message}/></form></Panel>;
+ const f=flag.data;if(!f)return <Empty>{flag.error?.message??"Loading feature…"}</Empty>;
+ const prefix="/console/flags/"+fid,c=f.configuration;
+ const mutate=(op:string,body:object)=>api("flags/"+fid+"/"+op,{version:f.version,...body});
+ const versions=history.data??[],first=versions.find(v=>v.version===left)??versions[1],second=versions.find(v=>v.version===right)??versions[0];
+ return <div className="stack"><Panel title={f.name}><div className="pad stack"><code>{f.key} · v{f.version}</code><p>{f.description}</p><div className="actions"><Badge>{c.enabled?"ENABLED":"DISABLED"}</Badge><span>{c.exposure}% exposure</span><small>{f.owner} · {f.tags.join(", ")}</small></div><div className="actions"><Button asChild><Link href={prefix+"/targeting"}>Edit configuration</Link></Button><Button asChild><Link href={prefix+"/history"}>Version history</Link></Button><Button variant="danger" onClick={()=>{if(confirm("Disable this feature for all users?"))void a.run(async()=>{await mutate("kill",{});});}}>Kill switch</Button></div></div></Panel>
+ {tab==="targeting"&&<ConfigEditor key={c.version} config={c} save={async config=>{await mutate("configure",{configuration:config});}}/>}
+ {tab==="history"&&<Panel title="Compare configuration versions"><div className="pad stack">{versions.length>1&&<div className="grid2">{[[first,setLeft],[second,setRight]].map(([item,set],index)=>{const v=item as Config;return <div key={index}><Field label={index?"Compare with":"Baseline version"}><select value={v.version} onChange={e=>(set as (n:number)=>void)(Number(e.target.value))}>{versions.map(x=><option key={x.version} value={x.version}>v{x.version} · {x.reason}</option>)}</select></Field><pre className="code">{JSON.stringify({enabled:v.enabled,exposure:v.exposure,seed:v.seed,rules:v.rules.map(({field,value})=>({field,value}))},null,2)}</pre></div>;})}</div>}{versions.map(v=><div key={v.version} className="row"><span>v{v.version} · {v.reason}</span>{v.version!==c.version&&<Button onClick={()=>{if(confirm("Restore version "+v.version+"?"))void a.run(async()=>{await mutate("restore",{restoreVersion:v.version});});}}>Restore</Button>}</div>)}</div></Panel>}<Notice message={a.message}/></div>;
+}
+function ConfigEditor({config,save}:{config:Config;save:(c:Config)=>Promise<void>}){
+ const [rules,setRules]=useState<Rule[]>(config.rules),a=useAction();
+ return <Panel title="Targeting and exposure"><form className="form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void a.run(()=>save({...config,enabled:f.has("enabled"),exposure:Number(f.get("exposure")),seed:String(f.get("seed")),rules:rules.map(({field,value})=>({field,value}))}));}}>
+ <Field label="Enabled"><input type="checkbox" name="enabled" defaultChecked={config.enabled}/></Field><Field label="Exposure (%)"><input required type="number" min="0" max="100" step=".01" name="exposure" defaultValue={config.exposure}/></Field><Field label="Rollout seed"><input required name="seed" defaultValue={config.seed}/></Field>
+ {rules.map((r,i)=><div className="row" key={i}><Field label="Target field"><input list="fields" value={r.field} onChange={e=>setRules(rules.map((v,j)=>i===j?{...v,field:e.target.value}:v))}/></Field><Field label="Required value"><input required value={r.value} onChange={e=>setRules(rules.map((v,j)=>i===j?{...v,value:e.target.value}:v))}/></Field><Button type="button" onClick={()=>setRules(rules.filter((_,j)=>i!==j))}>Remove</Button></div>)}
+ <datalist id="fields">{["userId","country","emailDomain","appVersion","attr.tier"].map(v=><option key={v}>{v}</option>)}</datalist><Button type="button" onClick={()=>setRules([...rules,{field:"userId",value:""}])}>Add targeting rule</Button><Button variant="primary" disabled={a.busy}>Save configuration</Button><Notice message={a.message}/></form></Panel>;
+}
