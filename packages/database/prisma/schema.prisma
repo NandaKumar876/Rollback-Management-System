@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  name String
+  passwordHash String
+  createdAt DateTime @default(now())
+  sessions Session[]
+  members WorkspaceMember[]
+}
+
+model Session {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+
+model Workspace {
+  id String @id @default(cuid())
+  name String
+  createdAt DateTime @default(now())
+  members WorkspaceMember[]
+  projects Project[]
+  audit AuditLog[]
+  notifications Notification[]
+}
+
+model WorkspaceMember {
+  workspaceId String
+  userId String
+  role String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([workspaceId,userId])
+  @@index([userId])
+}
+
+model Project {
+  id String @id @default(cuid())
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name String
+  environments Environment[]
+  @@unique([workspaceId,name])
+}
+
+model Environment {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name String
+  flags FeatureFlag[]
+  keys ApiKey[]
+  policies RollbackPolicy[]
+  @@unique([projectId,name])
+}
+
+model ApiKey {
+  id String @id @default(cuid())
+  environmentId String
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  name String
+  digest String @unique
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+  @@index([environmentId])
+}
+
+model FeatureFlag {
+  id String @id @default(cuid())
+  environmentId String
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  key String
+  name String
+  description String @default("")
+  tags Json
+  owner String
+  version Int @default(1)
+  healthyVersion Int @default(1)
+  activeRolloutId String?
+  configurations FeatureConfiguration[]
+  rollouts Rollout[]
+  metrics MetricEvent[]
+  @@unique([environmentId,key])
+}
+
+model FeatureConfiguration {
+  id String @id @default(cuid())
+  flagId String
+  flag FeatureFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  version Int
+  enabled Boolean
+  exposure Float
+  seed String
+  createdAt DateTime @default(now())
+  reason String
+  rules TargetingRule[]
+  @@unique([flagId,version])
+}
+
+model TargetingRule {
+  id String @id @default(cuid())
+  configurationId String
+  configuration FeatureConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+  field String
+  value String
+  @@index([configurationId])
+}
+
+model RollbackPolicy {
+  id String @id @default(cuid())
+  environmentId String
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  name String
+  rules Json
+  rollouts Rollout[]
+  @@index([environmentId])
+}
+
+model Rollout {
+  id String @id @default(cuid())
+  flagId String
+  flag FeatureFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  policyId String
+  policy RollbackPolicy @relation(fields: [policyId], references: [id])
+  state String @default("DRAFT")
+  stage Int @default(0)
+  revision Int @default(0)
+  baseline Int
+  configVersion Int
+  streak Int @default(0)
+  scheduledAt DateTime?
+  startedAt DateTime?
+  cursorAt DateTime?
+  createdAt DateTime @default(now())
+  stages RolloutStage[]
+  incident Incident?
+  metrics MetricEvent[]
+  aggregates MetricAggregate[]
+  job WorkerJob?
+  @@index([state,scheduledAt])
+}
+
+model RolloutStage {
+  id String @id @default(cuid())
+  rolloutId String
+  rollout Rollout @relation(fields: [rolloutId], references: [id], onDelete: Cascade)
+  position Int
+  exposure Float
+  observeSeconds Int
+  minSamples Int
+  autoPromote Boolean
+  rules Json
+  @@unique([rolloutId,position])
+}
+
+model MetricEvent {
+  id String @id @default(cuid())
+  eventId String
+  flagId String
+  flag FeatureFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  rolloutId String?
+  rollout Rollout? @relation(fields: [rolloutId], references: [id])
+  version Int
+  success Boolean
+  latencyMs Float
+  category String?
+  cohort String
+  synthetic Boolean @default(false)
+  timestamp DateTime
+  receivedAt DateTime @default(now())
+  @@unique([flagId,eventId])
+  @@index([rolloutId,version,timestamp])
+  @@index([flagId,timestamp])
+  @@index([timestamp])
+}
+
+model MetricAggregate {
+  id String @id @default(cuid())
+  rolloutId String
+  rollout Rollout @relation(fields: [rolloutId], references: [id], onDelete: Cascade)
+  version Int
+  endedAt DateTime
+  snapshot Json
+  risk Int
+  decision String
+  @@unique([rolloutId,endedAt])
+}
+
+model Incident {
+  id String @id @default(cuid())
+  rolloutId String @unique
+  rollout Rollout @relation(fields: [rolloutId], references: [id], onDelete: Cascade)
+  severity String
+  trigger String
+  metrics Json
+  previousVersion Int
+  restoredVersion Int
+  detectedAt DateTime @default(now())
+  rolledBackAt DateTime @default(now())
+  status String @default("OPEN")
+  recovery String @default("PENDING")
+  events IncidentEvent[]
+}
+
+model IncidentEvent {
+  id String @id @default(cuid())
+  incidentId String
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  message String
+  createdAt DateTime @default(now())
+  @@index([incidentId,createdAt])
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+  workspaceId String?
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor String
+  operation String
+  resource String
+  createdAt DateTime @default(now())
+  @@index([workspaceId,createdAt])
+}
+
+model WorkerJob {
+  id String @id @default(cuid())
+  rolloutId String @unique
+  rollout Rollout @relation(fields: [rolloutId], references: [id], onDelete: Cascade)
+  dueAt DateTime
+  heartbeat DateTime?
+  @@index([dueAt])
+}
+
+model Notification {
+  id String @id @default(cuid())
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind String
+  resource String
+  message String
+  createdAt DateTime @default(now())
+  @@index([workspaceId,createdAt])
+}
