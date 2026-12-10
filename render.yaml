@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: rms-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run setup
+    startCommand: node --import tsx apps/api/src/main.ts
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: RMS_DATABASE_PROVIDER
+        value: postgresql
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: NODE_ENV
+        value: production
+  - type: worker
+    name: rms-worker
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run setup
+    startCommand: node --import tsx apps/worker/src/main.ts
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: RMS_DATABASE_PROVIDER
+        value: postgresql
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
