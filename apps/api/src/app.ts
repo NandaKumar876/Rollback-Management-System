@@ -1,0 +1,64 @@
+import express, { type ErrorRequestHandler } from "express";
+import helmet from "helmet";
+import cors from "cors";
+import { rateLimit } from "express-rate-limit";
+import swagger from "swagger-ui-express";
+import { Prisma } from "@prisma/client";
+import { ZodError } from "zod";
+import { db } from "../../../packages/database/src/client";
+import { log } from "../../../packages/config/src/logger";
+import { Fault } from "../../../packages/shared/src/errors";
+import { spec } from "./openapi";
+import { auth } from "./auth";
+import { workspaces } from "./workspaces";
+import { projects } from "./projects";
+import { flags } from "./flags";
+import { rollouts } from "./rollouts";
+import { metrics } from "./metrics";
+import { policies } from "./policies";
+import { incidents } from "./incidents";
+import { keys } from "./keys";
+import { activity } from "./activity";
+import { evaluations } from "./evaluate";
+
+export const app=express();
+app.disable("x-powered-by");
+const origin=process.env.WEB_ORIGIN??"http://localhost:3000";
+app.use(helmet(),cors({origin,credentials:true}),express.json({limit:"512kb"}));
+app.use((req,res,next)=>{
+ const start=Date.now();res.once("finish",()=>log.info({method:req.method,path:req.path,status:res.statusCode,ms:Date.now()-start},"request"));
+ res.setHeader("Cache-Control","no-store");
+ if (!["GET","HEAD","OPTIONS"].includes(req.method) &&
+   ((req.get("Origin") && req.get("Origin")!==origin) || (req.get("Sec-Fetch-Site")==="cross-site") ||
+    (req.headers.cookie && !req.is("application/json"))))return next(new Fault(403,"ORIGIN","Request origin or content type rejected"));
+ next();
+});
+app.get("/health",(_req,res)=>{res.json({status:"up"});});
+app.get("/ready",async(_req,res)=>{await db.$queryRaw`SELECT 1`;res.json({status:"ready"});});
+app.get("/openapi.json",(_req,res)=>{res.json(spec);});
+app.use("/docs",swagger.serve,swagger.setup(spec));
+const v1=express.Router();
+v1.use(rateLimit({windowMs:60000,limit:6000,standardHeaders:"draft-7",legacyHeaders:false,message:{error:{code:"RATE_LIMIT",message:"Try again later"}}}));
+v1.use("/auth",auth);
+v1.use(workspaces,projects);
+v1.use("/flags",flags);
+v1.use("/evaluate",evaluations);
+v1.use("/rollouts",rollouts);
+v1.use("/metrics",metrics);
+v1.use("/policies",policies);
+v1.use("/incidents",incidents);
+v1.use("/api-keys",keys);
+v1.use(activity);
+app.use("/api/v1",v1);
+app.use((_req,_res,next)=>next(new Fault(404,"NOT_FOUND","Unknown endpoint")));
+const errors:ErrorRequestHandler=(err,_req,res,next)=>{
+ if(res.headersSent)return next(err);
+ let f=err instanceof Fault?err:new Fault(500,"INTERNAL","Request could not be completed");
+ if(err instanceof ZodError)f=new Fault(422,"INVALID_INPUT",err.issues.map(i=>i.path.join(".")+" "+i.message).join(", "));
+ if(err instanceof Prisma.PrismaClientKnownRequestError && ["P2002","P2025","P2034"].includes(err.code))f=new Fault(409,"CONFLICT","Resource changed or already exists");
+ if(err?.type==="entity.parse.failed")f=new Fault(400,"INVALID_JSON","Invalid JSON");
+ if(err?.type==="entity.too.large")f=new Fault(413,"TOO_LARGE","Body exceeds limit");
+ if(f.status===500)log.error({name:err?.name,code:err?.code},"Unhandled API error");
+ res.status(f.status).json({error:{code:f.code,message:f.message}});
+};
+app.use(errors);
