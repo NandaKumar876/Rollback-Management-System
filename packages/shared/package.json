@@ -1,0 +1,12 @@
+{
+  "name": "@rms/shared",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    "./evaluate": "./src/evaluate.ts",
+    "./health": "./src/health.ts",
+    "./statistics": "./src/statistics.ts",
+    "./risk": "./src/risk.ts"
+  }
+}
