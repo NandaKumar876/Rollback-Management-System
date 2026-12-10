@@ -1,0 +1,22 @@
+import { expect,it } from "vitest";
+import request from "supertest";
+import { app } from "../../apps/api/src/app";
+import { fixture } from "./fixture";
+it("authenticates sessions and rejects access across workspaces and environments",async()=>{
+ const first=await fixture(), second=await fixture();
+ await second.a.get("/api/v1/flags/"+first.flag.id).expect(404);
+ await second.a.get("/api/v1/projects").query({workspaceId:first.ws.id}).expect(404);
+ await first.a.post("/api/v1/workspaces/"+first.ws.id+"/members").send({email:second.login.email,role:"Viewer"}).expect(201);
+ await second.a.get("/api/v1/flags/"+first.flag.id).expect(200);
+ await second.a.post("/api/v1/flags").send({environmentId:first.env.id,key:"restricted",name:"Restricted"}).expect(403);
+ await second.a.get("/api/v1/api-keys").query({environmentId:first.env.id}).expect(403);
+ await first.a.post("/api/v1/auth/logout").send({}).expect(204);
+ await first.a.get("/api/v1/auth/me").expect(401);
+ await first.a.post("/api/v1/auth/login").send({...first.login,password:"incorrect"}).expect(401);
+ await first.a.post("/api/v1/auth/login").send(first.login).expect(200);
+ const rotated=(await first.a.post("/api/v1/api-keys/"+first.key.id+"/rotate").send({}).expect(200)).body;
+ const check=(secret:string)=>request(app).post("/api/v1/evaluate").set("Authorization","Bearer "+secret).send({keys:["new-checkout"],context:{userId:"u"}});
+ await check(first.key.secret).expect(401);expect((await check(rotated.secret).expect(200)).body.environmentId).toBe(first.env.id);
+ await first.a.post("/api/v1/api-keys/"+rotated.id+"/revoke").send({}).expect(200);
+ await check(rotated.secret).expect(401);
+});
