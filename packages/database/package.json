@@ -1,0 +1,11 @@
+{
+  "name": "@rms/database",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./src/client.ts",
+    "./configurations": "./src/configurations.ts",
+    "./rollback": "./src/rollback.ts"
+  }
+}
