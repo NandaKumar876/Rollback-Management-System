@@ -36,6 +36,9 @@ it("restores the last healthy stage, persists one incident, and verifies recover
  expect(evaluated.values[0].version).toBe(restored.version);
  const manual=await f.a.post("/api/v1/rollouts/"+rid+"/rollback").send({revision:0}).expect(200);
  expect(manual.body.id).toBe(incident.id);
+ const job=await db.workerJob.findUniqueOrThrow({where:{rolloutId:rid}});
+ // A competing worker can already have checked recovery and scheduled the next poll.
+ await new Promise(resolve=>setTimeout(resolve,Math.max(0,+job.dueAt-Date.now())));
  const at=Math.max(Date.now(),+incident.rolledBackAt+1);
  await sample(at,restored.version,true,null);await monitor(rid,new Date(at+10));
  expect((await db.incident.findUniqueOrThrow({where:{id:incident.id}})).recovery).toBe("VERIFIED");
