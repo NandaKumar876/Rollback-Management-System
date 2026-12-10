@@ -1,0 +1,52 @@
+{
+  "name": "rollback-management-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "demo": "tsx apps/demo/src/cli.ts",
+    "benchmark": "tsx scripts/benchmark.ts",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run test:integration && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "cors": "^2.8.5",
+    "pino": "^10.0.0",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.0.0",
+    "dotenv": "^17.0.0"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0",
+    "supertest": "^7.1.0",
+    "@playwright/test": "^1.55.0",
+    "eslint": "^9.38.0",
+    "typescript-eslint": "^8.46.0",
+    "@types/node": "^24.0.0",
+    "@types/express": "^5.0.0",
+    "@types/cors": "^2.8.0",
+    "@types/swagger-ui-express": "^4.1.8",
+    "@types/supertest": "^6.0.0"
+  }
+}
