@@ -1,0 +1,37 @@
+import { randomUUID } from "node:crypto";
+import { Transport } from "./transport.js";
+import { Batch } from "./batch.js";
+import { Cache } from "./cache.js";
+import type {ClientOptions,EvaluationContext,Decision,Evaluation} from "./types.js";
+export type * from "./types.js";
+
+export class RMSClient {
+  private transport:Transport;
+  private cache:Cache<Evaluation>;
+  private batch:Batch;
+  constructor(options:ClientOptions){
+    this.transport=new Transport(options);
+    this.cache=new Cache(options.cacheTtlMs??1000,options.maxCacheEntries??512);
+    this.batch=new Batch(this.transport,options.flushIntervalMs??2000);
+  }
+  async evaluateMany(keys:string[],context:EvaluationContext):Promise<Evaluation>{
+    const cacheKey=JSON.stringify([keys,context]);
+    const hit=this.cache.get(cacheKey);
+    if(hit)return structuredClone(hit);
+    const start=Date.now();
+    const result=await this.transport.post<Evaluation>("evaluate",{keys,context});
+    if(!result.environmentId || !Array.isArray(result.values) || result.values.some(v=>typeof v.enabled!=="boolean"))throw Error("Invalid RMS evaluation");
+    this.cache.set(cacheKey,structuredClone(result),start);
+    return result;
+  }
+  async isEnabled(key:string,context:EvaluationContext,fallback=false){
+    try{return (await this.evaluateMany([key],context)).values.find(v=>v.key===key)?.enabled??fallback;}
+    catch{return fallback;}
+  }
+  report(scope:Pick<Evaluation,"environmentId"|"projectId">,decision:Decision,outcome:{success:boolean;latencyMs:number;category?:string;synthetic?:boolean}){
+    return this.batch.add({...decision,environmentId:scope.environmentId,projectId:scope.projectId,...outcome,eventId:randomUUID(),timestamp:new Date().toISOString()});
+  }
+  refresh(){this.cache.clear();}
+  flush(){return this.batch.flush();}
+  async shutdown(){this.refresh();await this.batch.close();}
+}
