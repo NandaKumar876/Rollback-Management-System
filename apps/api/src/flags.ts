@@ -48,7 +48,11 @@ flags.post("/:id/:action",async(req,res)=>{
         await tx.rollout.update({where:{id:active.id},data:{state:"FAILED",revision:{increment:1}}});
         await tx.workerJob.deleteMany({where:{rolloutId:active.id}});
         await tx.featureFlag.update({where:{id:flag.id},data:{activeRolloutId:null}});
-      } else await rollback(tx,active.id,u.id,"Emergency kill switch",{});
+      } else {
+        const incident=await rollback(tx,active.id,u.id,"Emergency kill switch",{},true);
+        await audit(tx,env.project.workspaceId,u.id,"flag.kill",flag.id);
+        return snapshot(tx,flag.id,incident.restoredVersion);
+      }
     } else if (flag.activeRolloutId) conflict("Finish the active rollout first");
     const current=await tx.featureFlag.findUniqueOrThrow({where:{id:flag.id}});
     const config=action==="configure"?configuration.parse(req.body.configuration):
