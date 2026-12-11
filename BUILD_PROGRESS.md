@@ -1,6 +1,6 @@
 # RMS implementation ledger
 
-Phase 11 is active. Starting history was empty. The last verified push at this checkpoint was d362ec2. The checkpoint covers 112 new commits. Use `git rev-list --count HEAD` for the live count.
+Phase 12 delivery checkpoint. Starting history: 0. At the preceding verified push ad2e76e, all 138 commits were new. This ledger update is commit 139.
 
 | Phase | Deliverable | Verification gate |
 | --- | --- | --- |
@@ -27,4 +27,4 @@ Implemented the npm workspaces, Prisma schema and both migration dialects, authe
 
 Local SQLite setup applied migration 0001_initial. Nine unit checks and three API integration scenarios passed. The recovery test verified deterministic restoration, SDK readback, incident uniqueness and subsequent health verification. Next.js and SDK production builds passed. The localhost HTTP benchmark completed 250 uncached evaluations at 289 requests/second on a Ryzen 5 7530U running Windows and Node v24.11.1.
 
-Pending: run the CLI and browser walkthroughs, finish deployment and operator documentation, and repeat the full verification command. The first dependency audit reported four high-severity entries in Prisma configuration dependencies. Investigate compatible remediation or document residual exposure.
+Final local verification passed: lint, strict TypeScript, nine unit tests, three API integration scenarios, both production builds and one Chromium walkthrough. The CLI recorded 114 synthetic requests and verified the restored v4 configuration. The dependency overrides resolved the four original entries and npm audit reported zero advisories. Deployment templates and operator guides are committed. External hosting was not provisioned. Next operational step is deployment only if requested.
