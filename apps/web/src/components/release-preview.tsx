@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { Activity, GitBranch, RotateCcw } from "lucide-react";
@@ -22,7 +22,8 @@ export function ReleasePreview() {
             const x=i*5.2;
             const center=260+row*1.05;
             const wave=Math.exp(-(((x-center)/115)**2))*Math.sin(x/66+row*.046+index*.85);
-            return [x,89+row*2.6-wave*(index===1?108:77)-Math.cos(x/95+row*.06)*12].join(",");
+            const y = 89 + row * 2.6 - wave * (index === 1 ? 108 : 77) - Math.cos(x / 95 + row * .06) * 12;
+            return x.toFixed(2) + "," + y.toFixed(2);
           }).join(" ");
           return <polyline key={row} points={points} fill="none" stroke="currentColor" strokeWidth=".85" opacity={.34+row*.014}/>;
         })}
