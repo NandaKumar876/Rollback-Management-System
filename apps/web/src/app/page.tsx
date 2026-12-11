@@ -1,5 +1,20 @@
-import Link from "next/link";
-import {Activity,GitBranch,History,CheckCircle2,ScanLine,RotateCcw} from "lucide-react";
+﻿import Link from "next/link";
+import { Activity, GitBranch, History, BookOpen, Play } from "lucide-react";
 import { Brand } from "../components/brand";
 import { Button } from "../components/ui";
-export default function Landing(){return <main className="public"><nav className="row"><Brand/><div className="actions"><Link href="/login">Sign in</Link><Button asChild variant="primary"><Link href="/register">Create account</Link></Button></div></nav><section className="hero"><div><h1>Release smarter.<br/>Recover faster.</h1><p>Roll out feature changes in stages. Compare treatment traffic with your control group and restore the last healthy configuration when a release regresses.</p><div className="actions"><Button variant="primary" asChild><Link href="/console">Open console</Link></Button><Button asChild><Link href="/console/playground">Run guided demo</Link></Button></div></div><div className="release-diagram" aria-label="Example checkout release workflow"><div className="row"><strong>Checkout release</strong><small>Example workflow</small></div>{[[GitBranch,"Set initial exposure","10% of users"],[ScanLine,"Observe a release window","Error rate · P95 latency"],[RotateCcw,"Restore healthy configuration","On consecutive breaches"],[CheckCircle2,"Verify recovery","Fresh request outcomes"]].map(([Icon,title,detail])=>{const Mark=Icon as typeof GitBranch;return <div key={String(title)} className="diagram-step"><Mark size={18}/><div>{String(title)}<br/><small>{String(detail)}</small></div></div>;})}</div></section><section className="marketing-features">{[[GitBranch,"Predictable exposure","Keep existing users in their cohort as each stage expands."],[Activity,"Evidence for promotion","Use request volume, latency and error thresholds to decide when to proceed."],[History,"Traceable recovery","Inspect the policy, previous version and recovery evidence for each incident."]].map(([Icon,title,detail])=>{const Mark=Icon as typeof GitBranch;return <article key={String(title)}><Mark/><h2>{String(title)}</h2><p>{String(detail)}</p></article>;})}</section></main>;}
+import { ReleasePreview } from "../components/release-preview";
+
+const features = [
+  { icon: GitBranch, title: "Progressive exposure", copy: "Start small. Expand a stable cohort as each release stage earns its promotion." },
+  { icon: Activity, title: "Release telemetry", copy: "Compare treatment and control using real request outcomes and latency." },
+  { icon: History, title: "Automatic recovery", copy: "Restore a healthy configuration and trace the decision through its incident timeline." },
+];
+
+export default function Landing() {
+  return <main className="launch">
+    <nav className="launch-nav"><Brand/><div className="actions"><a className="guide-link" href="/docs/"><BookOpen size={15}/> API docs</a><Link href="/login">Sign in</Link><Button asChild><Link href="/register">Create account</Link></Button></div></nav>
+    <section className="launch-hero"><div className="launch-copy"><h1>Release smarter.<br/><em>Recover faster.</em></h1><p>Control feature exposure, watch release health, and bring your application back to a known healthy configuration.</p><div className="actions"><Button asChild variant="primary"><Link href="/console">Open console</Link></Button><Button asChild><Link href="/console/playground"><Play size={14}/> Guided demo</Link></Button></div></div><ReleasePreview/></section>
+    <section className="launch-capabilities" aria-label="Platform capabilities">{features.map(({icon:Icon,title,copy})=><article key={title}><Icon size={24}/><h2>{title}</h2><p>{copy}</p></article>)}</section>
+    <footer className="launch-footer"><span>Rollback Management System</span><a href="https://github.com/NandaKumar876/Rollback-Management-System">GitHub repository ↗</a></footer>
+  </main>;
+}
