@@ -10,5 +10,5 @@ const state:DemoState={status:"running",step:"Provisioning isolated checkout lab
 const abort=new AbortController();process.once("SIGINT",()=>abort.abort());
 const timer=setInterval(()=>console.log(state.step+" · "+state.requests+" synthetic requests"),2000);
 try{await runScenario(base,cookie,state,{mode:"guided",volume:6,faultRate:1,latencyMs:260},abort.signal);
- if(!state.verified)throw Error("Recovery was not verified");console.log(JSON.stringify(state,null,2));
+ if(!state.verified)throw Error("Recovery was not verified");state.status="complete";console.log(JSON.stringify(state,null,2));
 }finally{clearInterval(timer);}
