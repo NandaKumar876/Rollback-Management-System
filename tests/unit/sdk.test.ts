@@ -54,3 +54,9 @@ it("drops invalid measurements before flushing",async()=>{
  expect(sdk.report(scope,decision,{success:true,latencyMs:2})).toBe(true);
  await sdk.shutdown();expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it("resolves evaluations under the configured proxy prefix",async()=>{
+ const fetcher=vi.fn(async(_url:RequestInfo|URL)=>Response.json({projectId:"p",environmentId:"e",values:[]}));
+ const sdk=new RMSClient({baseUrl:"https://example.test/rms",apiKey:"test",fetch:fetcher});
+ await sdk.evaluateMany([],{userId:"u"});expect(String(fetcher.mock.calls[0][0])).toBe("https://example.test/rms/api/v1/evaluate");await sdk.shutdown();
+});
