@@ -16,3 +16,13 @@ it("rejects a start payload that would postpone its monitoring job",async()=>{
  const result=await f.a.post(base+"/start").send({revision:0}).expect(200);
  expect(result.body.state).toBe("RUNNING");
 });
+
+it("leaves an upcoming stage unstarted and retains its observation times on pause",async()=>{
+ const f=await fixture(),base="/api/v1/rollouts/"+f.rollout.id;
+ const scheduled=await f.a.post(base+"/schedule").send({revision:0,scheduledAt:new Date(Date.now()+60000).toISOString()}).expect(200);
+ expect(scheduled.body).toMatchObject({startedAt:null,cursorAt:null});
+ const started=await f.a.post(base+"/start").send({revision:1}).expect(200);
+ expect(started.body.startedAt).toBeTruthy();
+ const paused=await f.a.post(base+"/pause").send({revision:2}).expect(200);
+ expect(paused.body).toMatchObject({startedAt:started.body.startedAt,cursorAt:started.body.cursorAt});
+});

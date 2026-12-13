@@ -37,7 +37,7 @@ export async function transition(tx: Tx, id: string, revision: number, action: "
   }
   const result = await tx.rollout.updateMany({where:{id,revision},data:{
     stage:Math.min(stage,r.stages.length-1),state:next,revision:{increment:1},baseline,configVersion:version,
-    streak:0,scheduledAt,startedAt:now,cursorAt:now
+    streak:0,scheduledAt,startedAt:next==="RUNNING"?now:undefined,cursorAt:next==="RUNNING"?now:undefined
   }});
   if (!result.count) conflict("Concurrent rollout update");
   if (["RUNNING","SCHEDULED"].includes(next)) await tx.workerJob.upsert({where:{rolloutId:id},
