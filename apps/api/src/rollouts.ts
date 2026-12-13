@@ -11,7 +11,7 @@ import { environment,user } from "./access";
 import { id,page } from "./inputs";
 export const rollouts=Router();
 const stages=z.array(z.object({exposure:z.number().positive().max(100),observeSeconds:z.number().int().min(1).max(604800),
-  minSamples:z.number().int().min(1).max(1000000),autoPromote:z.boolean(),rules:policySchema.optional()})).min(1).max(20)
+  minSamples:z.number().int().min(1).max(1000000),autoPromote:z.boolean(),rules:z.record(z.string(),z.unknown()).optional()})).min(1).max(20)
   .refine(s=>s.every((v,i)=>i===0 || v.exposure>s[i-1].exposure),"Stage exposures must increase");
 async function scoped(tx:Tx,uid:string,rid:string,level:"Viewer"|"Developer") {
  const r=requireValue(await tx.rollout.findUnique({where:{id:rid},include:rolloutInclude}),"Rollout");
@@ -26,8 +26,9 @@ rollouts.post("/",async(req,res)=>{
  res.status(201).json(await atomic(async tx=>{
    const {flag,env}=await scopedFlag(tx,u.id,i.flagId,"Developer");
    const policy=requireValue(await tx.rollbackPolicy.findFirst({where:{id:i.policyId,environmentId:env.id}}),"Policy");
+   const baseRules=policySchema.parse(policy.rules);
    const r=await tx.rollout.create({data:{flagId:flag.id,policyId:policy.id,baseline:flag.healthyVersion,configVersion:flag.version,
-     stages:{create:i.stages.map((s,position)=>({...s,position,rules:s.rules??policySchema.parse(policy.rules)}))}},include:{stages:true}});
+     stages:{create:i.stages.map((s,position)=>({...s,position,rules:policySchema.parse({...baseRules,...s.rules})}))}},include:{stages:true}});
    await audit(tx,env.project.workspaceId,u.id,"rollout.create",r.id);return r;
  }));
 });
