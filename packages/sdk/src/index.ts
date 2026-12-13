@@ -37,7 +37,11 @@ export class RMSClient {
     const generation=this.generation;
     const start=Date.now();
     const result=await this.transport.post<Evaluation>("evaluate",{keys,context});
-    if(!result.environmentId || !Array.isArray(result.values) || result.values.some(v=>typeof v.enabled!=="boolean"))throw Error("Invalid RMS evaluation");
+    if(!result || typeof result.environmentId!=="string" || !result.environmentId ||
+       typeof result.projectId!=="string" || !result.projectId || !Array.isArray(result.values) ||
+       result.values.some(v=>!v || typeof v.key!=="string" || typeof v.enabled!=="boolean" ||
+         !Number.isSafeInteger(v.version) || v.version<1 || (v.rolloutId!==null && typeof v.rolloutId!=="string") ||
+         (v.cohort!=="control" && v.cohort!=="treatment")))throw Error("Invalid RMS evaluation");
     if(generation===this.generation)this.cache.set(cacheKey,structuredClone(result),start);
     return result;
   }

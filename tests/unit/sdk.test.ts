@@ -6,7 +6,7 @@ it("uses fallback while offline and releases timers",async()=>{
  expect(await sdk.isEnabled("flag",{userId:"u"},true)).toBe(true);await sdk.shutdown();
 });
 it("caches decisions by context and refreshes on demand",async()=>{
- const fetcher=vi.fn(async()=>Response.json({environmentId:"env",projectId:"project",values:[{key:"a",enabled:true}]}));
+ const fetcher=vi.fn(async()=>Response.json({environmentId:"env",projectId:"project",values:[{key:"a",enabled:true,version:1,rolloutId:null,cohort:"treatment"}]}));
  const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:fetcher});
  await sdk.isEnabled("a",{userId:"1"});await sdk.isEnabled("a",{userId:"1"});
  expect(fetcher).toHaveBeenCalledTimes(1);sdk.refresh();
@@ -38,4 +38,9 @@ it("shares overlapping requests and isolates returned decisions",async()=>{
  const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:fetcher});
  const [first,second]=await Promise.all([sdk.evaluateMany([],{userId:"u"}),sdk.evaluateMany([],{userId:"u"})]);
  expect(fetcher).toHaveBeenCalledTimes(1);expect(first.values).not.toBe(second.values);await sdk.shutdown();
+});
+
+it("uses the caller fallback for responses missing telemetry metadata",async()=>{
+ const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:async()=>Response.json({environmentId:"env",values:[{enabled:true,key:"a"}]})});
+ expect(await sdk.isEnabled("a",{userId:"one"})).toBe(false);await sdk.shutdown();
 });
