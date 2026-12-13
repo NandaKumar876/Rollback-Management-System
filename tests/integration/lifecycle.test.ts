@@ -26,3 +26,12 @@ it("leaves an upcoming stage unstarted and retains its observation times on paus
  const paused=await f.a.post(base+"/pause").send({revision:2}).expect(200);
  expect(paused.body).toMatchObject({startedAt:started.body.startedAt,cursorAt:started.body.cursorAt});
 });
+
+it("points future rollbacks at the baseline restored by cancellation",async()=>{
+ const f=await fixture(),base="/api/v1/rollouts/"+f.rollout.id;
+ await f.a.post(base+"/start").send({revision:0}).expect(200);
+ const cancelled=await f.a.post(base+"/cancel").send({revision:1}).expect(200);
+ const flag=await db.featureFlag.findUniqueOrThrow({where:{id:f.flag.id}});
+ expect(flag.healthyVersion).toBe(cancelled.body.configVersion);
+ expect(flag.healthyVersion).toBe(flag.version);
+});

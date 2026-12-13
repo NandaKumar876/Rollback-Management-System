@@ -31,9 +31,10 @@ export async function transition(tx: Tx, id: string, revision: number, action: "
     version = (await appendVersion(tx,r.flagId,r.flag.version,{...previous, enabled:true,exposure:r.stages[stage].exposure},"Stage "+(stage+1),id)).version;
   }
   if (next === "COMPLETED" || action === "cancel") {
-    if (action === "cancel" && r.flag.activeRolloutId === id && !["DRAFT","SCHEDULED"].includes(r.state))
+    const restoreBaseline = action === "cancel" && r.flag.activeRolloutId === id && !["DRAFT","SCHEDULED"].includes(r.state);
+    if (restoreBaseline)
       version = (await appendVersion(tx,r.flagId,r.flag.version,await snapshot(tx,r.flagId,r.baseline),"Cancel rollout",id)).version;
-    await tx.featureFlag.updateMany({where:{id:r.flagId,activeRolloutId:id},data:{activeRolloutId:null}});
+    await tx.featureFlag.updateMany({where:{id:r.flagId,activeRolloutId:id},data:{activeRolloutId:null,healthyVersion:restoreBaseline?version:undefined}});
   }
   const result = await tx.rollout.updateMany({where:{id,revision},data:{
     stage:Math.min(stage,r.stages.length-1),state:next,revision:{increment:1},baseline,configVersion:version,
