@@ -9,6 +9,7 @@ export class RMSClient {
   private transport:Transport;
   private cache:Cache<Evaluation>;
   private batch:Batch;
+  private generation=0;
   constructor(options:ClientOptions){
     for(const key of ["retries","timeoutMs","cacheTtlMs","maxCacheEntries","flushIntervalMs"] as const){
       const value=options[key];
@@ -22,10 +23,11 @@ export class RMSClient {
     const cacheKey=JSON.stringify([keys,context]);
     const hit=this.cache.get(cacheKey);
     if(hit)return structuredClone(hit);
+    const generation=this.generation;
     const start=Date.now();
     const result=await this.transport.post<Evaluation>("evaluate",{keys,context});
     if(!result.environmentId || !Array.isArray(result.values) || result.values.some(v=>typeof v.enabled!=="boolean"))throw Error("Invalid RMS evaluation");
-    this.cache.set(cacheKey,structuredClone(result),start);
+    if(generation===this.generation)this.cache.set(cacheKey,structuredClone(result),start);
     return result;
   }
   async isEnabled(key:string,context:EvaluationContext,fallback=false){
@@ -35,7 +37,7 @@ export class RMSClient {
   report(scope:Pick<Evaluation,"environmentId"|"projectId">,decision:Decision,outcome:{success:boolean;latencyMs:number;category?:string;synthetic?:boolean}){
     return this.batch.add({...decision,environmentId:scope.environmentId,projectId:scope.projectId,...outcome,eventId:randomUUID(),timestamp:new Date().toISOString()});
   }
-  refresh(){this.cache.clear();}
+  refresh(){this.generation++;this.cache.clear();}
   flush(){return this.batch.flush();}
   async shutdown(){this.refresh();await this.batch.close();}
 }

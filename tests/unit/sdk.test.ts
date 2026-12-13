@@ -24,3 +24,11 @@ it("retains a frequently used decision when the cache fills",async()=>{
  cache.set("a",1,now);cache.set("b",2,now);cache.get("a");cache.set("c",3,now);
  expect(cache.get("b")).toBeUndefined();expect(cache.get("a")).toBe(1);
 });
+
+it("discards cache writes from evaluations started before refresh",async()=>{
+ const fetcher=vi.fn(async()=>Response.json({environmentId:"env",projectId:"project",values:[]}));
+ const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:fetcher});
+ const pending=sdk.evaluateMany([],{userId:"u"});
+ sdk.refresh();await pending;await sdk.evaluateMany([],{userId:"u"});
+ expect(fetcher).toHaveBeenCalledTimes(2);await sdk.shutdown();
+});
