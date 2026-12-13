@@ -22,3 +22,15 @@ For correlated telemetry, call `evaluateMany(["new-checkout"], context)`. The re
 The local decision cache keys the requested flags and targeting context, defaults to one second and caps cached reuse at five seconds from request start. A request already in flight can finish later, subject to its timeout and retries. `refresh()` clears the cache immediately. `isEnabled` returns the supplied fallback on failure. `evaluateMany` throws when the API cannot produce a decision.
 
 Retries use exponential backoff for transport errors, 429 and server errors. The default is one retry with a two-second deadline per attempt. The queue holds up to 1,000 events and sends batches of 100. A full queue returns false from report. Failed sends retain queued items for retry while the process lives. Call `await client.flush()` for a delivery barrier and `await client.shutdown()` before exit. Remote API URLs require HTTPS.
+
+## Handling a rollback in a running service
+
+Keep one client per application process. After receiving a rollback notification, call `client.refresh()` on each process that should discard its cached decisions. An evaluation started before refresh can still return its original result to that caller. Subsequent evaluations fetch the current configuration, and overlapping calls with identical serialized keys and context share one HTTP request.
+
+## Operating behind a reverse proxy
+
+Set `baseUrl` to the service mount point. For example, `https://ops.example.com/rms` sends evaluations to `https://ops.example.com/rms/api/v1/evaluate`. The client appends the API version itself.
+
+## Monitoring telemetry delivery
+
+Count calls where `report()` returns false. The SDK declines events after shutdown, when its queue is full, when latency falls outside 0?3,600,000 milliseconds or is non-finite, and when the category exceeds 80 characters. A true return means the event entered the in-memory queue. Await `flush()` to observe delivery errors. After a transient failure, a later flush retries retained events with their original IDs so the API can deduplicate them.
