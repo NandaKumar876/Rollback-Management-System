@@ -38,8 +38,13 @@ metrics.get("/",async(req,res)=>{
   const rows=await db.metricEvent.findMany({where:{flag:{environmentId:eid},flagId:i.flagId,timestamp:{gte:start,lt:end}},select:{success:true,latencyMs:true,cohort:true,timestamp:true,synthetic:true},orderBy:{timestamp:"asc"},take:100001});
   if(rows.length>100000)throw new Fault(422,"WINDOW_TOO_LARGE","Choose a shorter time window");
   const width=i.seconds*1000/20;
-  const series=Array.from({length:20},(_,index)=>{const at=+start+index*width;
-    return {at:new Date(at),...cohorts(rows.filter(row=>+row.timestamp>=at && +row.timestamp<at+width),width/1000)};
-  });
+  const buckets=Array.from({length:20},():typeof rows=>[]);
+  for(const row of rows){
+    const index=Math.floor((+row.timestamp-+start)/width);
+    buckets[index].push(row);
+  }
+  const series=buckets.map((samples,index)=>({
+    at:new Date(+start+index*width),...cohorts(samples,width/1000)
+  }));
   res.json({start,end,...cohorts(rows,i.seconds),synthetic:rows.filter(row=>row.synthetic).length,series});
 });
