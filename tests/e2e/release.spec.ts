@@ -11,8 +11,12 @@ test("register, provision a feature, and watch the checkout demo recover",async(
  await page.getByRole("link",{name:"Feature flags",exact:true}).click();await page.getByRole("link",{name:"Create flag"}).click();
  await page.getByLabel("Feature name").fill("Checkout flow");await page.getByLabel("Unique key").fill("checkout-flow");
  await page.getByRole("button",{name:"Create feature flag"}).click();await expect(page.getByRole("heading",{name:"Checkout flow"})).toBeVisible();
- await page.getByRole("link",{name:"Demo playground",exact:true}).click();await page.getByRole("button",{name:"Start guided demo"}).click();
+ await page.getByRole("link",{name:"Demo playground",exact:true}).click();await page.getByRole("button",{name:"Healthy release"}).click();
+ await expect(page.getByRole("button",{name:"Healthy release"})).toHaveAttribute("aria-pressed","true");
+ await page.getByRole("button",{name:"Guided rollback"}).click();
+ await page.getByRole("button",{name:"Start demo",exact:true}).click();
  await expect(page.getByText("SDK and worker verified recovery")).toBeVisible({timeout:90000});
  await page.getByRole("link",{name:"View incident"}).click();await expect(page.getByRole("heading",{name:"Incident timeline"})).toBeVisible();
+ await expect(page.getByLabel("Active workspace").locator("option:checked")).toHaveText(/^Checkout lab /);
  await expect(page.getByText(/fresh traffic on the restored version/i)).toBeVisible();
 });
