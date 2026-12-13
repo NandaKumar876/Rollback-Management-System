@@ -32,3 +32,10 @@ it("discards cache writes from evaluations started before refresh",async()=>{
  sdk.refresh();await pending;await sdk.evaluateMany([],{userId:"u"});
  expect(fetcher).toHaveBeenCalledTimes(2);await sdk.shutdown();
 });
+
+it("shares overlapping requests and isolates returned decisions",async()=>{
+ const fetcher=vi.fn(async()=>Response.json({environmentId:"env",projectId:"project",values:[]}));
+ const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:fetcher});
+ const [first,second]=await Promise.all([sdk.evaluateMany([],{userId:"u"}),sdk.evaluateMany([],{userId:"u"})]);
+ expect(fetcher).toHaveBeenCalledTimes(1);expect(first.values).not.toBe(second.values);await sdk.shutdown();
+});

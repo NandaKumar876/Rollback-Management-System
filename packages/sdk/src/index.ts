@@ -10,6 +10,7 @@ export class RMSClient {
   private cache:Cache<Evaluation>;
   private batch:Batch;
   private generation=0;
+  private pending=new Map<string,Promise<Evaluation>>();
   constructor(options:ClientOptions){
     for(const key of ["retries","timeoutMs","cacheTtlMs","maxCacheEntries","flushIntervalMs"] as const){
       const value=options[key];
@@ -23,6 +24,16 @@ export class RMSClient {
     const cacheKey=JSON.stringify([keys,context]);
     const hit=this.cache.get(cacheKey);
     if(hit)return structuredClone(hit);
+    let request=this.pending.get(cacheKey);
+    if(!request){
+      request=this.fetchEvaluation(cacheKey,keys,context).finally(()=>{
+        if(this.pending.get(cacheKey)===request)this.pending.delete(cacheKey);
+      });
+      this.pending.set(cacheKey,request);
+    }
+    return structuredClone(await request);
+  }
+  private async fetchEvaluation(cacheKey:string,keys:string[],context:EvaluationContext){
     const generation=this.generation;
     const start=Date.now();
     const result=await this.transport.post<Evaluation>("evaluate",{keys,context});
@@ -37,7 +48,7 @@ export class RMSClient {
   report(scope:Pick<Evaluation,"environmentId"|"projectId">,decision:Decision,outcome:{success:boolean;latencyMs:number;category?:string;synthetic?:boolean}){
     return this.batch.add({...decision,environmentId:scope.environmentId,projectId:scope.projectId,...outcome,eventId:randomUUID(),timestamp:new Date().toISOString()});
   }
-  refresh(){this.generation++;this.cache.clear();}
+  refresh(){this.generation++;this.pending.clear();this.cache.clear();}
   flush(){return this.batch.flush();}
   async shutdown(){this.refresh();await this.batch.close();}
 }
