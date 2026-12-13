@@ -12,3 +12,7 @@ it("caches decisions by context and refreshes on demand",async()=>{
  expect(fetcher).toHaveBeenCalledTimes(1);sdk.refresh();
  await sdk.isEnabled("a",{userId:"1"});expect(fetcher).toHaveBeenCalledTimes(2);await sdk.shutdown();
 });
+
+it("rejects invalid retry budgets during initialization",()=>{
+ expect(()=>new RMSClient({baseUrl:"http://localhost",apiKey:"test",retries:NaN})).toThrow("retries");
+});

@@ -10,6 +10,10 @@ export class RMSClient {
   private cache:Cache<Evaluation>;
   private batch:Batch;
   constructor(options:ClientOptions){
+    for(const key of ["retries","timeoutMs","cacheTtlMs","maxCacheEntries","flushIntervalMs"] as const){
+      const value=options[key];
+      if(value!==undefined && !Number.isSafeInteger(value))throw new RangeError(key+" must be a finite integer");
+    }
     this.transport=new Transport(options);
     this.cache=new Cache(options.cacheTtlMs??1000,options.maxCacheEntries??512);
     this.batch=new Batch(this.transport,options.flushIntervalMs??2000);
