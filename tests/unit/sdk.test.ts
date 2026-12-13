@@ -60,3 +60,11 @@ it("resolves evaluations under the configured proxy prefix",async()=>{
  const sdk=new RMSClient({baseUrl:"https://example.test/rms",apiKey:"test",fetch:fetcher});
  await sdk.evaluateMany([],{userId:"u"});expect(String(fetcher.mock.calls[0][0])).toBe("https://example.test/rms/api/v1/evaluate");await sdk.shutdown();
 });
+
+it("delivers an event reported between consecutive flush calls",async()=>{
+ const fetcher=vi.fn(async()=>Response.json({accepted:1}));
+ const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:fetcher});
+ const empty=sdk.flush();
+ sdk.report({environmentId:"e",projectId:"p"},{key:"a",enabled:true,version:1,rolloutId:null,cohort:"treatment"},{success:true,latencyMs:1});
+ await Promise.all([empty,sdk.flush()]);expect(fetcher).toHaveBeenCalledTimes(1);await sdk.shutdown();
+});

@@ -16,7 +16,9 @@ export class Batch {
     return true;
   }
   flush():Promise<void> {
-    if(!this.pending)this.pending=this.drain().finally(()=>{this.pending=undefined;});
+    if(this.pending)return this.pending.then(()=>this.flush());
+    if(!this.items.length)return Promise.resolve();
+    this.pending=this.drain().finally(()=>{this.pending=undefined;});
     return this.pending;
   }
   private async drain(){
