@@ -38,7 +38,7 @@ rollouts.get("/:id",async(req,res)=>{
 });
 rollouts.post("/:id/:action",async(req,res)=>{
  const u=await user(req),action=z.enum(["start","schedule","pause","resume","cancel","promote","rollback"]).parse(req.params.action);
- const i=z.object({revision:z.number().int().nonnegative(),scheduledAt:z.iso.datetime().optional()}).parse(req.body);
+ const i=z.object({revision:z.number().int().nonnegative(),scheduledAt:action==="schedule"?z.iso.datetime():z.never().optional()}).parse(req.body);
  res.json(await atomic(async tx=>{
    const r=await scoped(tx,u.id,id.parse(req.params.id),"Developer");
    if(action==="rollback" && (r.state==="ROLLED_BACK"||r.revision===i.revision)) return rollback(tx,r.id,u.id,"Manual rollback",{});
