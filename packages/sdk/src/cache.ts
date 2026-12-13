@@ -3,7 +3,11 @@ export class Cache<T> {
   constructor(private readonly ttl:number,private readonly capacity:number) {}
   get(key:string){
     const record=this.entries.get(key);
-    if(record && Date.now()<record.expires)return record.value;
+    if(record && Date.now()<record.expires){
+      this.entries.delete(key);
+      this.entries.set(key,record);
+      return record.value;
+    }
     this.entries.delete(key);
     return undefined;
   }

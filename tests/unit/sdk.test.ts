@@ -16,3 +16,11 @@ it("caches decisions by context and refreshes on demand",async()=>{
 it("rejects invalid retry budgets during initialization",()=>{
  expect(()=>new RMSClient({baseUrl:"http://localhost",apiKey:"test",retries:NaN})).toThrow("retries");
 });
+
+it("retains a frequently used decision when the cache fills",async()=>{
+ const {Cache}=await import("../../packages/sdk/src/cache");
+ const cache=new Cache<number>(5000,2);
+ const now=Date.now();
+ cache.set("a",1,now);cache.set("b",2,now);cache.get("a");cache.set("c",3,now);
+ expect(cache.get("b")).toBeUndefined();expect(cache.get("a")).toBe(1);
+});
