@@ -59,6 +59,7 @@ flags.post("/:id/:action",async(req,res)=>{
       action==="kill"?{...(await snapshot(tx,flag.id,current.version)),enabled:false,exposure:0}:
       await snapshot(tx,flag.id,z.number().int().positive().parse(req.body.restoreVersion));
     const result=await appendVersion(tx,flag.id,current.version,config,action,null);
+    if(action==="kill")await tx.featureFlag.update({where:{id:flag.id},data:{healthyVersion:result.version}});
     await audit(tx,env.project.workspaceId,u.id,"flag."+action,flag.id);return result;
   }));
 });

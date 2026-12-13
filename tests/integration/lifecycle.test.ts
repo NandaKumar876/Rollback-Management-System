@@ -35,3 +35,12 @@ it("points future rollbacks at the baseline restored by cancellation",async()=>{
  expect(flag.healthyVersion).toBe(cancelled.body.configVersion);
  expect(flag.healthyVersion).toBe(flag.version);
 });
+
+it("starts the next rollout with the kill switch snapshot as its baseline",async()=>{
+ const f=await fixture();
+ const disabled=await f.a.post("/api/v1/flags/"+f.flag.id+"/kill").send({version:f.flag.version}).expect(200);
+ const next=await f.a.post("/api/v1/rollouts").send({flagId:f.flag.id,policyId:f.policy.id,
+   stages:[{exposure:10,observeSeconds:2,minSamples:2,autoPromote:false}]}).expect(201);
+ expect(disabled.body.enabled).toBe(false);
+ expect(next.body.baseline).toBe(disabled.body.version);
+});
