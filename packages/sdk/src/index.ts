@@ -50,6 +50,8 @@ export class RMSClient {
     catch{return fallback;}
   }
   report(scope:Pick<Evaluation,"environmentId"|"projectId">,decision:Decision,outcome:{success:boolean;latencyMs:number;category?:string;synthetic?:boolean}){
+    if(!Number.isFinite(outcome.latencyMs) || outcome.latencyMs<0 || outcome.latencyMs>3600000 ||
+       (outcome.category?.length??0)>80)return false;
     return this.batch.add({...decision,environmentId:scope.environmentId,projectId:scope.projectId,...outcome,eventId:randomUUID(),timestamp:new Date().toISOString()});
   }
   refresh(){this.generation++;this.pending.clear();this.cache.clear();}

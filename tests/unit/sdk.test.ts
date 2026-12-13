@@ -44,3 +44,13 @@ it("uses the caller fallback for responses missing telemetry metadata",async()=>
  const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:async()=>Response.json({environmentId:"env",values:[{enabled:true,key:"a"}]})});
  expect(await sdk.isEnabled("a",{userId:"one"})).toBe(false);await sdk.shutdown();
 });
+
+it("drops invalid measurements before flushing",async()=>{
+ const fetcher=vi.fn(async()=>Response.json({accepted:1}));
+ const sdk=new RMSClient({baseUrl:"http://localhost",apiKey:"test",fetch:fetcher});
+ const decision={key:"a",version:1,enabled:false,rolloutId:null,cohort:"control"} as const;
+ const scope={environmentId:"env",projectId:"project"};
+ expect(sdk.report(scope,decision,{success:true,latencyMs:NaN})).toBe(false);
+ expect(sdk.report(scope,decision,{success:true,latencyMs:2})).toBe(true);
+ await sdk.shutdown();expect(fetcher).toHaveBeenCalledTimes(1);
+});
